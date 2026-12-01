@@ -61,6 +61,8 @@ public class WeekScheduleViewModel
     public List<Shift> Shifts { get; set; } = new();
     public List<LeaveRequest> Leaves { get; set; } = new();
     public bool CanEdit { get; set; }
+    /// <summary>Минимален брой хора на ден за избрания отдел (null, когато са показани всички отдели).</summary>
+    public int? MinStaffPerDay { get; set; }
 
     public IEnumerable<DateTime> Days => Enumerable.Range(0, 7).Select(i => WeekStart.AddDays(i));
 
@@ -69,6 +71,15 @@ public class WeekScheduleViewModel
 
     public bool IsOnLeave(string employeeId, DateTime day) =>
         Leaves.Any(l => l.EmployeeId == employeeId && l.StartDate <= day && l.EndDate >= day);
+
+    /// <summary>Брой различни служители с неотменена смяна, която започва в дадения ден.</summary>
+    public int StaffCount(DateTime day) =>
+        Shifts.Where(s => s.Start.Date == day.Date && s.Status != ShiftStatus.Cancelled)
+              .Select(s => s.EmployeeId).Distinct().Count();
+
+    /// <summary>Денят е с недостиг, ако хората на смяна са по-малко от минимума за отдела.</summary>
+    public bool IsUnderstaffed(DateTime day) =>
+        MinStaffPerDay.HasValue && StaffCount(day) < MinStaffPerDay.Value;
 
     public double TotalHours(string employeeId) =>
         Shifts.Where(s => s.EmployeeId == employeeId && s.Status != ShiftStatus.Cancelled).Sum(s => s.PlannedHours);

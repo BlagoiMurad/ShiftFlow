@@ -40,11 +40,14 @@ public class ShiftsController : Controller
         var leaves = (await _leaves.GetAllAsync(RequestStatus.Approved))
             .Where(l => l.StartDate < end && l.EndDate >= start).ToList();
 
+        var departments = await _departments.GetAllAsync();
+
         return View(new WeekScheduleViewModel
         {
             WeekStart = start,
             DepartmentId = departmentId,
-            Departments = new SelectList(await _departments.GetAllAsync(), "Id", "Name", departmentId),
+            Departments = new SelectList(departments, "Id", "Name", departmentId),
+            MinStaffPerDay = departments.FirstOrDefault(d => d.Id == departmentId)?.MinStaffPerShift,
             // Служители без отдел (напр. администратор) не участват в графика.
             Employees = (await _employees.GetAllAsync(departmentId, onlyActive: true)).Where(e => e.DepartmentId != null).ToList(),
             Shifts = await _shifts.GetForPeriodAsync(start, end, departmentId),
@@ -86,9 +89,15 @@ public class ShiftsController : Controller
         if (s == null) return NotFound();
         return View("Form", await FillLists(new ShiftFormViewModel
         {
-            Id = s.Id, EmployeeId = s.EmployeeId, DepartmentId = s.DepartmentId,
-            Date = s.Start.Date, StartTime = s.Start.TimeOfDay, EndTime = s.End.TimeOfDay,
-            BreakMinutes = s.BreakMinutes, Notes = s.Notes, Status = s.Status
+            Id = s.Id,
+            EmployeeId = s.EmployeeId,
+            DepartmentId = s.DepartmentId,
+            Date = s.Start.Date,
+            StartTime = s.Start.TimeOfDay,
+            EndTime = s.End.TimeOfDay,
+            BreakMinutes = s.BreakMinutes,
+            Notes = s.Notes,
+            Status = s.Status
         }));
     }
 

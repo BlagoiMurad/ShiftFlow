@@ -86,6 +86,29 @@
                     <tr><td colspan="9" class="text-muted">Няма служители в този отдел.</td></tr>
                 }
             </tbody>
+            @if (Model.MinStaffPerDay.HasValue && Model.Employees.Any())
+            {
+                <tfoot>
+                    <tr>
+                        <th>Хора на смяна<br /><span class="small text-muted fw-normal">минимум @Model.MinStaffPerDay</span></th>
+                        @foreach (var d in Model.Days)
+                        {
+                            var count = Model.StaffCount(d);
+                            <td class="text-center @(Model.IsUnderstaffed(d) ? "understaffed" : "")">
+                                @if (Model.IsUnderstaffed(d))
+                                {
+                                    <span title="Под минимума за отдела">⚠ @count / @Model.MinStaffPerDay</span>
+                                }
+                                else
+                                {
+                                    <span>@count / @Model.MinStaffPerDay</span>
+                                }
+                            </td>
+                        }
+                        <td></td>
+                    </tr>
+                </tfoot>
+            }
         </table>
     </div>
 </div>
@@ -96,4 +119,8 @@
     <span class="shift-chip completed d-inline-block">Отработена</span>
     <span class="shift-chip cancelled d-inline-block">Отменена</span>
     · Червено: часовете надвишават договорените.
+    @if (Model.MinStaffPerDay.HasValue)
+    {
+        <text>· ⚠ Денят е с по-малко хора от минимума за отдела.</text>
+    }
 </div>
