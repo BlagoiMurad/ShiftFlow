@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using ShiftFlow.Data;
 using ShiftFlow.Data.Entities;
 using ShiftFlow.Services.Common;
+using ShiftFlow.Services.DTOs;
+using ShiftFlow.Services.Mapping;
 using ShiftFlow.Services.Interfaces;
 
 namespace ShiftFlow.Services.Implementations;
@@ -11,22 +13,28 @@ public class DepartmentService : IDepartmentService
     private readonly ApplicationDbContext _db;
     public DepartmentService(ApplicationDbContext db) => _db = db;
 
-    public Task<List<Department>> GetAllAsync() =>
-        _db.Departments.Include(d => d.Employees).OrderBy(d => d.Name).ToListAsync();
+    public async Task<List<DepartmentDto>> GetAllAsync() =>
+        (await _db.Departments.Include(d => d.Employees).OrderBy(d => d.Name).ToListAsync())
+            .Select(d => d.ToDto()).ToList();
 
-    public Task<Department?> GetByIdAsync(int id) =>
-        _db.Departments.Include(d => d.Employees).FirstOrDefaultAsync(d => d.Id == id);
+    public async Task<DepartmentDto?> GetByIdAsync(int id) =>
+        (await _db.Departments.Include(d => d.Employees).FirstOrDefaultAsync(d => d.Id == id))?.ToDto();
 
-    public async Task<ServiceResult> CreateAsync(Department department)
+    public async Task<ServiceResult> CreateAsync(DepartmentDto department)
     {
         if (await _db.Departments.AnyAsync(d => d.Name == department.Name))
             return ServiceResult.Fail("Вече има отдел с това име.");
-        _db.Departments.Add(department);
+        _db.Departments.Add(new Department
+        {
+            Name = department.Name,
+            Description = department.Description,
+            MinStaffPerShift = department.MinStaffPerShift
+        });
         await _db.SaveChangesAsync();
         return ServiceResult.Ok();
     }
 
-    public async Task<ServiceResult> UpdateAsync(Department department)
+    public async Task<ServiceResult> UpdateAsync(DepartmentDto department)
     {
         var existing = await _db.Departments.FindAsync(department.Id);
         if (existing == null) return ServiceResult.Fail("Отделът не е намерен.");

@@ -3,6 +3,7 @@ using ShiftFlow.Data;
 using ShiftFlow.Data.Enums;
 using ShiftFlow.Services.Common;
 using ShiftFlow.Services.Interfaces;
+using ShiftFlow.Services.DTOs;
 
 namespace ShiftFlow.Services.Implementations;
 
@@ -14,7 +15,7 @@ public class ReportService : IReportService
     private readonly ApplicationDbContext _db;
     public ReportService(ApplicationDbContext db) => _db = db;
 
-    public async Task<List<ReportRow>> GetHoursReportAsync(DateTime from, DateTime to, int? departmentId = null)
+    public async Task<List<ReportRowDto>> GetHoursReportAsync(DateTime from, DateTime to, int? departmentId = null)
     {
         var employees = await _db.Users.Include(e => e.Department).Include(e => e.Position)
             .Where(e => e.DepartmentId != null && (!departmentId.HasValue || e.DepartmentId == departmentId))
@@ -38,7 +39,7 @@ public class ReportService : IReportService
         {
             var myEntries = entries.Where(t => t.EmployeeId == e.Id).ToList();
             var worked = myEntries.Sum(t => t.WorkedHours);
-            return new ReportRow
+            return new ReportRowDto
             {
                 EmployeeId = e.Id,
                 EmployeeName = e.FullName,
@@ -58,11 +59,11 @@ public class ReportService : IReportService
         }).ToList();
     }
 
-    public async Task<DashboardStats> GetDashboardStatsAsync()
+    public async Task<DashboardStatsDto> GetDashboardStatsAsync()
     {
         var today = DateTime.Today;
         var tomorrow = today.AddDays(1);
-        return new DashboardStats
+        return new DashboardStatsDto
         {
             EmployeesCount = await _db.Users.CountAsync(e => e.IsActive),
             ShiftsToday = await _db.Shifts.CountAsync(s => s.Status != ShiftStatus.Cancelled && s.Start >= today && s.Start < tomorrow),

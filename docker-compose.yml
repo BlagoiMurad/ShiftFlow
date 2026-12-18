@@ -1,0 +1,36 @@
+# Пуска ShiftFlow заедно с RabbitMQ:
+#   docker compose up --build
+# Приложение: http://localhost:8080 (демо потребители, напр. manager@shiftflow.bg / Manager123)
+# Панел на RabbitMQ: http://localhost:15672 (guest / guest)
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"    # AMQP за приложението
+      - "15672:15672"  # уеб панел за наблюдение на опашките
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  shiftflow:
+    build:
+      context: .
+      dockerfile: src/ShiftFlow.Web/Dockerfile
+    image: shiftflow
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development   # с демонстрационни данни
+      RabbitMQ__Enabled: "true"
+      RabbitMQ__HostName: rabbitmq
+    volumes:
+      - shiftflow-data:/app/data            # базата SQLite остава след рестарт
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  shiftflow-data:

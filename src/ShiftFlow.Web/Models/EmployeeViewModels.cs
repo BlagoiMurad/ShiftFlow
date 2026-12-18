@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using ShiftFlow.Services.DTOs;
 
 namespace ShiftFlow.Web.Models;
 
@@ -79,7 +80,7 @@ public class EmployeeDetailsViewModel
     public string? DepartmentName { get; set; }
     public string? PositionName { get; set; }
     public bool IsActive { get; set; }
-    public List<ShiftFlow.Data.Entities.Shift> UpcomingShifts { get; set; } = new();
-    public List<ShiftFlow.Data.Entities.LeaveRequest> Leaves { get; set; } = new();
+    public List<ShiftDto> UpcomingShifts { get; set; } = new();
+    public List<LeaveRequestDto> Leaves { get; set; } = new();
     public int PaidLeaveDaysLeft { get; set; }
 }

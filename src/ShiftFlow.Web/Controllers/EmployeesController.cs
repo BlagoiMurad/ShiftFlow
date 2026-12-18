@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using ShiftFlow.Data.Entities;
 using ShiftFlow.Services.Common;
+using ShiftFlow.Services.DTOs;
 using ShiftFlow.Services.Implementations;
 using ShiftFlow.Services.Interfaces;
 using ShiftFlow.Web.Helpers;
@@ -32,16 +32,12 @@ public class EmployeesController : Controller
     public async Task<IActionResult> Index(int? departmentId)
     {
         var list = await _employees.GetAllAsync(departmentId);
-        var items = new List<EmployeeListItemViewModel>();
-        foreach (var e in list)
+        var items = list.Select(e => new EmployeeListItemViewModel
         {
-            items.Add(new EmployeeListItemViewModel
-            {
-                Id = e.Id, FullName = e.FullName, Email = e.Email ?? "",
-                Department = e.Department?.Name, Position = e.Position?.Name,
-                Role = await _employees.GetRoleAsync(e), IsActive = e.IsActive
-            });
-        }
+            Id = e.Id, FullName = e.FullName, Email = e.Email,
+            Department = e.DepartmentName, Position = e.PositionName,
+            Role = e.Role, IsActive = e.IsActive
+        }).ToList();
         return View(new EmployeeIndexViewModel
         {
             Employees = items,
@@ -56,9 +52,9 @@ public class EmployeesController : Controller
         if (e == null) return NotFound();
         return View(new EmployeeDetailsViewModel
         {
-            Employee = await ToForm(e),
-            DepartmentName = e.Department?.Name,
-            PositionName = e.Position?.Name,
+            Employee = ToForm(e),
+            DepartmentName = e.DepartmentName,
+            PositionName = e.PositionName,
             IsActive = e.IsActive,
             UpcomingShifts = await _shifts.GetForPeriodAsync(DateTime.Now, DateTime.Today.AddDays(30), employeeId: id),
             Leaves = await _leaves.GetForEmployeeAsync(id),
@@ -72,7 +68,7 @@ public class EmployeesController : Controller
     {
         var e = await _employees.GetByIdAsync(id);
         if (e == null) return NotFound();
-        return View("Form", await FillLists(await ToForm(e)));
+        return View("Form", await FillLists(ToForm(e)));
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -86,9 +82,9 @@ public class EmployeesController : Controller
             ModelState.AddModelError(nameof(model.Role), "Само администратор може да дава тази роля.");
         if (!ModelState.IsValid) return View("Form", await FillLists(model));
 
-        var entity = new Employee
+        var dto = new EmployeeDto
         {
-            Id = model.Id ?? Guid.NewGuid().ToString(),
+            Id = model.Id ?? string.Empty,
             FirstName = model.FirstName.Trim(),
             LastName = model.LastName.Trim(),
             Email = model.Email.Trim(),
@@ -96,12 +92,13 @@ public class EmployeesController : Controller
             DepartmentId = model.DepartmentId,
             PositionId = model.PositionId,
             HireDate = model.HireDate,
-            WeeklyHours = model.WeeklyHours
+            WeeklyHours = model.WeeklyHours,
+            Role = model.Role
         };
 
         ServiceResult result = isNew
-            ? await _employees.CreateAsync(entity, model.Password!, model.Role)
-            : await _employees.UpdateAsync(entity, model.Role);
+            ? await _employees.CreateAsync(dto, model.Password!)
+            : await _employees.UpdateAsync(dto);
 
         if (!result.Succeeded)
         {
@@ -127,12 +124,12 @@ public class EmployeesController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    private async Task<EmployeeFormViewModel> ToForm(Employee e) => new()
+    private static EmployeeFormViewModel ToForm(EmployeeDto e) => new()
     {
-        Id = e.Id, FirstName = e.FirstName, LastName = e.LastName, Email = e.Email ?? "",
+        Id = e.Id, FirstName = e.FirstName, LastName = e.LastName, Email = e.Email,
         PhoneNumber = e.PhoneNumber, DepartmentId = e.DepartmentId, PositionId = e.PositionId,
         HireDate = e.HireDate, WeeklyHours = e.WeeklyHours,
-        Role = await _employees.GetRoleAsync(e) ?? Roles.Employee
+        Role = string.IsNullOrEmpty(e.Role) ? Roles.Employee : e.Role
     };
 
     private async Task<EmployeeFormViewModel> FillLists(EmployeeFormViewModel model)

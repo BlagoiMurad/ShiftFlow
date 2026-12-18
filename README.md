@@ -28,6 +28,8 @@ ShiftFlow е уеб приложение, в което управителят �
 | База данни | SQLite (сменя се с SQL Server с един ред в `Program.cs`) |
 | Вход и роли | ASP.NET Core Identity |
 | Интерфейс | Bootstrap 5, jQuery Validation |
+| Съобщения | RabbitMQ (библиотека RabbitMQ.Client) |
+| Контейнери | Docker, Docker Compose |
 | Среда | Visual Studio 2022 / VS Code, Git, GitHub |
 
 ## Архитектура
@@ -35,13 +37,17 @@ ShiftFlow е уеб приложение, в което управителят �
 Решението е разделено на три слоя (три отделни проекта):
 
 ```
-ShiftFlow.Web        Потребителски интерфейс: Controllers, Models (ViewModels), Views
+ShiftFlow.Web        Потребителски интерфейс: Controllers, Middleware, Models (ViewModels), Views
    │  извиква интерфейсите на услугите (IShiftService, ILeaveService, ...)
+   │  и получава/изпраща DTO-та (ShiftDto, EmployeeDto, ...)
    ▼
-ShiftFlow.Services   Бизнес логика: правила за смени, одобрения, изчисляване на часове
+ShiftFlow.Services   Бизнес логика: услуги, DTO-та, преобразуване Entity ↔ DTO,
+   │                 правила за смени, одобрения, изчисляване на часове,
+   │                 Messaging (събития към RabbitMQ)
    │  работи с ApplicationDbContext
    ▼
-ShiftFlow.Data       Достъп до данни: Entities, ApplicationDbContext, миграции
+ShiftFlow.Data       Достъп до данни: Entities, Migrations, ApplicationDbContext,
+   │                 ApplicationDbContextFactory
    │
    ▼
 База данни (SQLite)
@@ -49,9 +55,38 @@ ShiftFlow.Data       Достъп до данни: Entities, ApplicationDbContex
 
 Всеки слой зависи само от слоя под него. Контролерите не работят директно с базата, а получават услугите чрез Dependency Injection. Услугите връщат `ServiceResult` (успех или съобщение за грешка), което контролерът показва на потребителя.
 
+### Service слой и DTO
+
+- **Услуги** (`src/ShiftFlow.Services/Implementations`): 8 услуги, всяка с интерфейс в отделен файл (`src/ShiftFlow.Services/Interfaces`), регистрирани в `ServiceCollectionExtensions`.
+- **DTO** (`src/ShiftFlow.Services/DTOs`): обекти за пренос на данни между бизнес слоя и интерфейса: `DepartmentDto`, `PositionDto`, `EmployeeDto`, `ShiftDto`, `TimeEntryDto`, `LeaveRequestDto`, `SwapRequestDto`, `ReportRowDto`, `DashboardStatsDto`.
+- **Преобразуване** (`src/ShiftFlow.Services/Mapping`): методи `ToDto()` и `ToEntity()` между Entity и DTO.
+
+### Middleware
+
+В `src/ShiftFlow.Web/Middleware` има два собствени middleware компонента, включени в `Program.cs`:
+- `ExceptionHandlingMiddleware`: хваща всяка необработена грешка, записва я в лога и показва страницата за грешка с код 500 (в среда Development се вижда подробната страница);
+- `RequestLoggingMiddleware`: записва всяка заявка (метод, адрес, потребител, HTTP код, време в ms).
+
+### Messaging (RabbitMQ)
+
+Важните действия изпращат събитие към RabbitMQ: подадена, одобрена или отказана заявка за отпуск, заявка за размяна и решение по нея, нова смяна. Кодът е в `src/ShiftFlow.Services/Messaging`:
+- `IMessagePublisher`: интерфейсът, който услугите използват; не зависят от RabbitMQ директно;
+- `RabbitMqMessagePublisher`: публикува събитията като JSON в exchange `shiftflow.events` (тип topic);
+- `NotificationConsumer`: фонова услуга, която чете опашката `shiftflow.notifications` и обработва известията (засега ги записва в лога);
+- `Events/`: класовете на събитията (`LeaveRequestSubmittedEvent`, `SwapRequestReviewedEvent`, `ShiftCreatedEvent`, ...);
+- `LoggingMessagePublisher`: използва се, когато RabbitMQ е изключен; събитията само се записват в лога.
+
+Записът в базата става преди изпращането на събитието. Ако RabbitMQ не е достъпен, действието пак успява, а в лога остава предупреждение.
+
+Услугите приемат и връщат само DTO-та, затова контролерите и изгледите не използват Entities от слоя за данни. DTO-тата не съдържат служебни данни като хеша на паролата. Изключение са входът в системата (`AccountController` работи с ASP.NET Core Identity) и началното попълване на базата (`DbSeeder`).
+
 | Изискване от заданието | Минимум | Реализирано | Къде |
 |---|---|---|---|
 | Entities | 5 | 7 | `src/ShiftFlow.Data/Entities` |
+| Services | – | 8 | `src/ShiftFlow.Services/Implementations` |
+| DTOs | – | 9 | `src/ShiftFlow.Services/DTOs` |
+| Събития (Messaging) | – | 5 | `src/ShiftFlow.Services/Messaging/Events` |
+| Middleware | – | 2 | `src/ShiftFlow.Web/Middleware` |
 | Models | 5 | 20+ | `src/ShiftFlow.Web/Models` |
 | Controllers | 5 | 10 | `src/ShiftFlow.Web/Controllers` |
 | Views | 5 | 25+ | `src/ShiftFlow.Web/Views` |
@@ -72,6 +107,40 @@ ShiftFlow.Data       Достъп до данни: Entities, ApplicationDbContex
 
 Във Visual Studio: отворете `ShiftFlow.sln`, изберете `ShiftFlow.Web` като стартов проект и натиснете F5.
 
+Така приложението работи без RabbitMQ (събитията само се записват в лога).
+
+### Стартиране с Docker (заедно с RabbitMQ)
+
+Нужен е [Docker Desktop](https://www.docker.com/products/docker-desktop/). От главната папка на хранилището:
+
+```bash
+docker compose up --build
+```
+
+- приложение: `http://localhost:8080`
+- панел на RabbitMQ: `http://localhost:15672` (потребител `guest`, парола `guest`), раздел **Queues** → `shiftflow.notifications`
+
+Само приложението, без RabbitMQ:
+
+```bash
+docker build -f src/ShiftFlow.Web/Dockerfile -t shiftflow .
+docker run -p 8080:8080 -e ASPNETCORE_ENVIRONMENT=Development shiftflow
+```
+
+### RabbitMQ без Docker
+
+Ако RabbitMQ е инсталиран локално (порт 5672), сложете `"Enabled": true` в секцията `RabbitMQ` на `src/ShiftFlow.Web/appsettings.json` и стартирайте с `dotnet run`. В конзолата ще се появят редове `Изпратено към RabbitMQ` и `Известие [...]`.
+
+### Автоматични тестове
+
+Бизнес правилата (смени, отпуски, отчитане на времето) са покрити с тестове в `tests/ShiftFlow.Tests` (xUnit, база SQLite в паметта). От главната папка на хранилището:
+
+```bash
+dotnet test
+```
+
+Във Visual Studio: менюто **Test → Run All Tests**.
+
 ## Необходими настройки
 
 - Връзката с базата е в `src/ShiftFlow.Web/appsettings.json` (`ConnectionStrings:DefaultConnection`). По подразбиране е файлът `shiftflow.db` до приложението.
@@ -79,11 +148,13 @@ ShiftFlow.Data       Достъп до данни: Entities, ApplicationDbContex
 - Демонстрационните данни (отдели, служители, смени, заявки) се добавят само в среда `Development`, която е по подразбиране при `dotnet run` и във Visual Studio.
 - В друга среда (например `Production`) не се създават демо акаунти. Първият администратор се задава с настройките `Seed:AdminEmail` и `Seed:AdminPassword` (например като променливи на средата `Seed__AdminEmail` и `Seed__AdminPassword`), а не в кода.
 - Файлът с базата (`*.db`) не се качва в хранилището.
+- RabbitMQ се настройва в секцията `RabbitMQ` на `appsettings.json` (`Enabled`, `HostName`, `Port`, `UserName`, `Password`). По подразбиране е изключен (`Enabled: false`).
 - За нова миграция след промяна в Entities:
   ```bash
   dotnet tool install --global dotnet-ef --version 8.0.11
-  dotnet ef migrations add ИмеНаМиграцията --project src/ShiftFlow.Data --startup-project src/ShiftFlow.Web
+  dotnet ef migrations add ИмеНаМиграцията --project src/ShiftFlow.Data
   ```
+  Контекстът се създава от `ApplicationDbContextFactory`, затова не е нужен уеб проектът.
 
 ## Структура на базата данни
 
@@ -128,6 +199,7 @@ ShiftFlow.Data       Достъп до данни: Entities, ApplicationDbContex
 - Преглед и ръчна корекция на отчетеното време (със задължителна причина)
 - Справка: планирани срещу отработени часове, закъснения, дни отпуск, заплащане; експорт в CSV за Excel
 - Управление на служители (добавяне, редакция, деактивиране)
+- Предупреждение в графика, когато в даден ден има по-малко хора от минимума за отдела
 
 **Администратор:** всичко от управителя, плюс отдели, длъжности и роли.
 
@@ -142,6 +214,31 @@ ShiftFlow.Data       Достъп до данни: Entities, ApplicationDbContex
 - Закъснение е вход повече от 5 минути след началото на смяната
 
 Снимки на екраните са в `docs/screenshots`.
+
+## Текущо състояние (етап 2, декември 2026)
+
+Работи основната версия: потребителският интерфейс, бизнес логиката и базата данни са свързани, а основните сценарии могат да се покажат с демонстрационните данни.
+
+**Реализирано**
+- вход, три роли и смяна на парола; табло за всяка роля
+- седмичен график с шаблони на смени, копиране на седмица и предупреждение за недостиг на хора
+- автоматична проверка на правилата за смени (12 часа, застъпване, 11 часа почивка, отпуск)
+- вход и изход от работа, ръчни корекции с причина
+- размяна на смени с двойно одобрение; отпуски с лимит и одобрение
+- справка за планирани и отработени часове с експорт в CSV
+- управление на служители, отдели и длъжности
+- автоматични тестове на бизнес правилата и на събитията
+- собствени middleware компоненти за грешки и лог на заявките
+- събития и известия през RabbitMQ; стартиране с Docker Compose
+
+**Предстои**
+- тестове и за размяната на смени и справките
+- проверка на друг компютър и на телефон
+- ръководство за потребителя със снимки, заключение и презентация
+
+## Документация
+
+Документацията на дипломния проект (Word) е в [`docs/documentation`](docs/documentation).
 
 ## Автор
 

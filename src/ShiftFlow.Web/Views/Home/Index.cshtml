@@ -84,8 +84,8 @@
                 @foreach (var s in Model.TodayShifts)
                 {
                     <tr>
-                        <td>@s.Employee.FullName</td>
-                        <td>@s.Department.Name</td>
+                        <td>@s.EmployeeName</td>
+                        <td>@s.DepartmentName</td>
                         <td>@s.Start.ToString("HH:mm") – @s.End.ToString("HH:mm")</td>
                         <td><span class="badge @s.Status.BadgeClass()">@s.Status.ToBg()</span></td>
                     </tr>
@@ -109,7 +109,7 @@
                 <tr>
                     <td>@DisplayHelpers.DayName(s.Start), @s.Start.ToString("dd.MM")</td>
                     <td>@s.Start.ToString("HH:mm") – @s.End.ToString("HH:mm")</td>
-                    <td>@s.Department.Name</td>
+                    <td>@s.DepartmentName</td>
                     <td class="text-end"><a asp-controller="SwapRequests" asp-action="Create" asp-route-shiftId="@s.Id" class="btn btn-sm btn-outline-secondary">Поискай размяна</a></td>
                 </tr>
             }

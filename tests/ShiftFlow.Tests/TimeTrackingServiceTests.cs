@@ -1,9 +1,10 @@
-using ShiftFlow.Data.Entities;
+using ShiftFlow.Services.DTOs;
 using ShiftFlow.Data.Enums;
 using ShiftFlow.Services.Implementations;
 
 namespace ShiftFlow.Tests;
 
+/// <summary>Тестове на отчитането на работното време (Глава 2, правила 6 и 7).</summary>
 public class TimeTrackingServiceTests : IDisposable
 {
     private readonly TestDb _t = new();
@@ -63,7 +64,7 @@ public class TimeTrackingServiceTests : IDisposable
     [Fact]
     public async Task Correction_ClockOutBeforeClockIn_Fails()
     {
-        var entry = new TimeEntry { EmployeeId = _t.Ivan.Id, ClockIn = Day.AddHours(15), ClockOut = Day.AddHours(7), Note = "Грешка" };
+        var entry = new TimeEntryDto { EmployeeId = _t.Ivan.Id, ClockIn = Day.AddHours(15), ClockOut = Day.AddHours(7), Note = "Грешка" };
 
         var result = await _service.SaveCorrectionAsync(entry);
 
@@ -73,7 +74,7 @@ public class TimeTrackingServiceTests : IDisposable
     [Fact]
     public async Task Correction_LongerThan24Hours_Fails()
     {
-        var entry = new TimeEntry { EmployeeId = _t.Ivan.Id, ClockIn = Day, ClockOut = Day.AddHours(25), Note = "Грешка" };
+        var entry = new TimeEntryDto { EmployeeId = _t.Ivan.Id, ClockIn = Day, ClockOut = Day.AddHours(25), Note = "Грешка" };
 
         var result = await _service.SaveCorrectionAsync(entry);
 
@@ -83,9 +84,9 @@ public class TimeTrackingServiceTests : IDisposable
     [Fact]
     public async Task Correction_OverlappingEntry_Fails()
     {
-        await _service.SaveCorrectionAsync(new TimeEntry { EmployeeId = _t.Ivan.Id, ClockIn = Day.AddHours(7), ClockOut = Day.AddHours(15), Note = "Забравен вход" });
+        await _service.SaveCorrectionAsync(new TimeEntryDto { EmployeeId = _t.Ivan.Id, ClockIn = Day.AddHours(7), ClockOut = Day.AddHours(15), Note = "Забравен вход" });
 
-        var result = await _service.SaveCorrectionAsync(new TimeEntry { EmployeeId = _t.Ivan.Id, ClockIn = Day.AddHours(14), ClockOut = Day.AddHours(18), Note = "Друг" });
+        var result = await _service.SaveCorrectionAsync(new TimeEntryDto { EmployeeId = _t.Ivan.Id, ClockIn = Day.AddHours(14), ClockOut = Day.AddHours(18), Note = "Друг" });
 
         Assert.False(result.Succeeded);
     }
@@ -93,11 +94,11 @@ public class TimeTrackingServiceTests : IDisposable
     [Fact]
     public async Task Correction_IsMarkedAsManual()
     {
-        var entry = new TimeEntry { EmployeeId = _t.Ivan.Id, ClockIn = Day.AddHours(7), ClockOut = Day.AddHours(15), Note = "Забравен вход" };
+        var entry = new TimeEntryDto { EmployeeId = _t.Ivan.Id, ClockIn = Day.AddHours(7), ClockOut = Day.AddHours(15), Note = "Забравен вход" };
 
         var result = await _service.SaveCorrectionAsync(entry);
 
         Assert.True(result.Succeeded);
-        Assert.True(entry.IsManualCorrection);
+        Assert.True(_t.Db.TimeEntries.Single().IsManualCorrection);
     }
 }

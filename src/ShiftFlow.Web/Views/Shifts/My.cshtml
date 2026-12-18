@@ -11,7 +11,7 @@
                 <tr>
                     <td>@DisplayHelpers.DayName(s.Start), @s.Start.ToString("dd.MM.yyyy")</td>
                     <td>@s.Start.ToString("HH:mm") – @s.End.ToString("HH:mm")</td>
-                    <td>@s.Department.Name</td>
+                    <td>@s.DepartmentName</td>
                     <td>@DisplayHelpers.Hours(s.PlannedHours)</td>
                     <td><span class="badge @s.Status.BadgeClass()">@s.Status.ToBg()</span></td>
                     <td class="text-end">
@@ -36,7 +36,7 @@
                 <tr>
                     <td>@DisplayHelpers.DayName(s.Start), @s.Start.ToString("dd.MM.yyyy")</td>
                     <td>@s.Start.ToString("HH:mm") – @s.End.ToString("HH:mm")</td>
-                    <td>@s.Department.Name</td>
+                    <td>@s.DepartmentName</td>
                     <td><span class="badge @s.Status.BadgeClass()">@s.Status.ToBg()</span></td>
                 </tr>
             }

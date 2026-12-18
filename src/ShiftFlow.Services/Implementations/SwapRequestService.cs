@@ -1,9 +1,13 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using ShiftFlow.Data;
 using ShiftFlow.Data.Entities;
 using ShiftFlow.Data.Enums;
 using ShiftFlow.Services.Common;
 using ShiftFlow.Services.Interfaces;
+using ShiftFlow.Services.DTOs;
+using ShiftFlow.Services.Mapping;
+using ShiftFlow.Services.Messaging;
+using ShiftFlow.Services.Messaging.Events;
 
 namespace ShiftFlow.Services.Implementations;
 
@@ -16,32 +20,35 @@ public class SwapRequestService : ISwapRequestService
 {
     private readonly ApplicationDbContext _db;
     private readonly IShiftService _shifts;
+    private readonly IMessagePublisher _messages;
 
-    public SwapRequestService(ApplicationDbContext db, IShiftService shifts)
+    public SwapRequestService(ApplicationDbContext db, IShiftService shifts, IMessagePublisher messages)
     {
         _db = db;
         _shifts = shifts;
+        _messages = messages;
     }
 
     private IQueryable<ShiftSwapRequest> Query() => _db.ShiftSwapRequests
         .Include(r => r.Shift).ThenInclude(s => s.Department)
-        .Include(r => r.TargetShift)
+        .Include(r => r.TargetShift).ThenInclude(s => s!.Department)
         .Include(r => r.Requester)
         .Include(r => r.TargetEmployee)
         .Include(r => r.ReviewedBy);
 
-    public Task<List<ShiftSwapRequest>> GetForEmployeeAsync(string employeeId) =>
-        Query().Where(r => r.RequesterId == employeeId || r.TargetEmployeeId == employeeId)
-            .OrderByDescending(r => r.CreatedAt).ToListAsync();
+    public async Task<List<SwapRequestDto>> GetForEmployeeAsync(string employeeId) =>
+        (await Query().Where(r => r.RequesterId == employeeId || r.TargetEmployeeId == employeeId)
+            .OrderByDescending(r => r.CreatedAt).ToListAsync()).Select(r => r.ToDto()).ToList();
 
-    public Task<List<ShiftSwapRequest>> GetPendingForManagerAsync() =>
-        Query().Where(r => r.Status == RequestStatus.PendingManager)
-            .OrderBy(r => r.CreatedAt).ToListAsync();
+    public async Task<List<SwapRequestDto>> GetPendingForManagerAsync() =>
+        (await Query().Where(r => r.Status == RequestStatus.PendingManager)
+            .OrderBy(r => r.CreatedAt).ToListAsync()).Select(r => r.ToDto()).ToList();
 
-    public Task<List<ShiftSwapRequest>> GetAllAsync() =>
-        Query().OrderByDescending(r => r.CreatedAt).ToListAsync();
+    public async Task<List<SwapRequestDto>> GetAllAsync() =>
+        (await Query().OrderByDescending(r => r.CreatedAt).ToListAsync()).Select(r => r.ToDto()).ToList();
 
-    public Task<ShiftSwapRequest?> GetByIdAsync(int id) => Query().FirstOrDefaultAsync(r => r.Id == id);
+    public async Task<SwapRequestDto?> GetByIdAsync(int id) =>
+        (await Query().FirstOrDefaultAsync(r => r.Id == id))?.ToDto();
 
     public async Task<ServiceResult> CreateAsync(string requesterId, int shiftId, string targetEmployeeId, int? targetShiftId, string? reason)
     {
@@ -71,7 +78,7 @@ public class SwapRequestService : ISwapRequestService
         if (alreadyPending)
             return ServiceResult.Fail("За тази смяна вече има активна заявка.");
 
-        _db.ShiftSwapRequests.Add(new ShiftSwapRequest
+        var request = new ShiftSwapRequest
         {
             ShiftId = shiftId,
             RequesterId = requesterId,
@@ -80,8 +87,13 @@ public class SwapRequestService : ISwapRequestService
             Reason = reason,
             Status = RequestStatus.PendingColleague,
             CreatedAt = DateTime.Now
-        });
+        };
+        _db.ShiftSwapRequests.Add(request);
         await _db.SaveChangesAsync();
+
+        // Известие към колегата през опашката (RabbitMQ).
+        await _messages.PublishAsync(new SwapRequestSubmittedEvent(
+            request.Id, shiftId, requesterId, targetEmployeeId));
         return ServiceResult.Ok();
     }
 
@@ -118,11 +130,11 @@ public class SwapRequestService : ISwapRequestService
             if (targetShift != null) ignore.Add(targetShift.Id);
 
             // Проверка дали след размяната правилата се спазват за двамата служители.
-            var check1 = new Shift { Id = shift.Id, EmployeeId = request.TargetEmployeeId, Start = shift.Start, End = shift.End, BreakMinutes = shift.BreakMinutes };
+            var check1 = new ShiftDto { Id = shift.Id, EmployeeId = request.TargetEmployeeId, Start = shift.Start, End = shift.End, BreakMinutes = shift.BreakMinutes };
             var error = await _shifts.ValidateAsync(check1, ignore);
             if (error == null && targetShift != null)
             {
-                var check2 = new Shift { Id = targetShift.Id, EmployeeId = request.RequesterId, Start = targetShift.Start, End = targetShift.End, BreakMinutes = targetShift.BreakMinutes };
+                var check2 = new ShiftDto { Id = targetShift.Id, EmployeeId = request.RequesterId, Start = targetShift.Start, End = targetShift.End, BreakMinutes = targetShift.BreakMinutes };
                 error = await _shifts.ValidateAsync(check2, ignore);
             }
             if (error != null) return ServiceResult.Fail("Размяната не може да бъде одобрена: " + error);
@@ -140,6 +152,10 @@ public class SwapRequestService : ISwapRequestService
         request.ReviewedAt = DateTime.Now;
         request.ManagerComment = comment;
         await _db.SaveChangesAsync();
+
+        // Известие към двамата служители за решението.
+        await _messages.PublishAsync(new SwapRequestReviewedEvent(
+            request.Id, request.RequesterId, request.TargetEmployeeId, approve));
         return ServiceResult.Ok();
     }
 

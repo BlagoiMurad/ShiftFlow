@@ -12,8 +12,8 @@
             {
                 var incoming = r.TargetEmployeeId == Model.CurrentUserId;
                 <tr class="@(incoming && r.Status == RequestStatus.PendingColleague ? "table-info" : "")">
-                    <td>@r.Requester.FullName</td>
-                    <td>@r.TargetEmployee.FullName</td>
+                    <td>@r.RequesterName</td>
+                    <td>@r.TargetEmployeeName</td>
                     <td>@r.Shift.Start.ToString("dd.MM HH:mm")–@r.Shift.End.ToString("HH:mm")</td>
                     <td>@(r.TargetShift != null ? r.TargetShift.Start.ToString("dd.MM HH:mm") + "–" + r.TargetShift.End.ToString("HH:mm") : "поемане")</td>
                     <td>@r.Reason @if (!string.IsNullOrEmpty(r.ManagerComment)) { <div class="small text-muted">Управител: @r.ManagerComment</div> }</td>

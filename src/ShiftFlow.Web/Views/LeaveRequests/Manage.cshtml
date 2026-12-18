@@ -17,13 +17,13 @@
             @foreach (var l in Model.Requests)
             {
                 <tr>
-                    <td>@l.Employee.FullName<div class="small text-muted">@l.Employee.Department?.Name</div></td>
+                    <td>@l.EmployeeName<div class="small text-muted">@l.DepartmentName</div></td>
                     <td>@l.Type.ToBg()</td>
                     <td>@l.StartDate.ToString("dd.MM.yyyy") – @l.EndDate.ToString("dd.MM.yyyy")</td>
                     <td>@l.Days</td>
                     <td>@l.Reason</td>
                     <td><span class="badge @l.Status.BadgeClass()">@l.Status.ToBg()</span>
-                        @if (l.ReviewedBy != null) { <div class="small text-muted">@l.ReviewedBy.FullName</div> }
+                        @if (l.ReviewedByName != null) { <div class="small text-muted">@l.ReviewedByName</div> }
                     </td>
                     <td>
                         @if (l.Status == RequestStatus.PendingManager)

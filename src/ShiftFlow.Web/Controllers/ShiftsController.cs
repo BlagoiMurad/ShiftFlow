@@ -1,13 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using ShiftFlow.Data.Entities;
 using ShiftFlow.Data.Enums;
 using ShiftFlow.Services.Common;
 using ShiftFlow.Services.Interfaces;
 using ShiftFlow.Web.Data;
 using ShiftFlow.Web.Helpers;
 using ShiftFlow.Web.Models;
+using ShiftFlow.Services.DTOs;
 
 namespace ShiftFlow.Web.Controllers;
 
@@ -106,7 +106,7 @@ public class ShiftsController : Controller
     {
         if (!ModelState.IsValid) return View("Form", await FillLists(model));
 
-        var shift = new Shift
+        var shift = new ShiftDto
         {
             Id = model.Id,
             EmployeeId = model.EmployeeId,
@@ -152,7 +152,7 @@ public class ShiftsController : Controller
         model.Employees = new SelectList(employees.Select(e => new
         {
             e.Id,
-            Name = e.FullName + (e.Department != null ? $" ({e.Department.Name})" : "")
+            Name = e.FullName + (e.DepartmentName != null ? $" ({e.DepartmentName})" : "")
         }), "Id", "Name", model.EmployeeId);
         model.Departments = new SelectList(await _departments.GetAllAsync(), "Id", "Name", model.DepartmentId);
         return model;

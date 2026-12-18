@@ -1,7 +1,7 @@
-namespace ShiftFlow.Services.Common;
+namespace ShiftFlow.Services.DTOs;
 
 /// <summary>Ред от справката за планирано спрямо реално отработено време.</summary>
-public class ReportRow
+public class ReportRowDto
 {
     public string EmployeeId { get; set; } = string.Empty;
     public string EmployeeName { get; set; } = string.Empty;
@@ -15,7 +15,8 @@ public class ReportRow
     public decimal EstimatedPay { get; set; }
 }
 
-public class DashboardStats
+/// <summary>Обобщени числа за таблото на управителя.</summary>
+public class DashboardStatsDto
 {
     public int EmployeesCount { get; set; }
     public int ShiftsToday { get; set; }

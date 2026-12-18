@@ -1,12 +1,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using ShiftFlow.Data.Entities;
 using ShiftFlow.Data.Enums;
 using ShiftFlow.Services.Common;
 using ShiftFlow.Services.Implementations;
 using ShiftFlow.Services.Interfaces;
 using ShiftFlow.Web.Helpers;
 using ShiftFlow.Web.Models;
+using ShiftFlow.Services.DTOs;
 
 namespace ShiftFlow.Web.Controllers;
 
@@ -38,7 +38,7 @@ public class LeaveRequestsController : Controller
     {
         if (ModelState.IsValid)
         {
-            var result = await _leaves.CreateAsync(new LeaveRequest
+            var result = await _leaves.CreateAsync(new LeaveRequestDto
             {
                 EmployeeId = User.UserId(),
                 Type = model.Type,

@@ -1,7 +1,7 @@
 @model WeekScheduleViewModel
 @{
     ViewData["Title"] = "График";
-    string ChipClass(Shift s) => s.Status switch
+    string ChipClass(ShiftDto s) => s.Status switch
     {
         ShiftStatus.Cancelled => "cancelled",
         ShiftStatus.Completed => "completed",
@@ -53,7 +53,7 @@
                 {
                     var total = Model.TotalHours(e.Id);
                     <tr>
-                        <td><strong>@e.FullName</strong><br /><span class="small text-muted">@e.Position?.Name</span></td>
+                        <td><strong>@e.FullName</strong><br /><span class="small text-muted">@e.PositionName</span></td>
                         @foreach (var d in Model.Days)
                         {
                             <td class="@(d == DateTime.Today ? "today" : "")">

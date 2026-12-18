@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using ShiftFlow.Data.Entities;
 using ShiftFlow.Services.Common;
+using ShiftFlow.Services.DTOs;
 using ShiftFlow.Services.Interfaces;
 using ShiftFlow.Web.Models;
 
@@ -28,8 +28,8 @@ public class PositionsController : Controller
     public async Task<IActionResult> Save(PositionFormViewModel model)
     {
         if (!ModelState.IsValid) return View("Form", model);
-        var entity = new Position { Id = model.Id, Name = model.Name.Trim(), HourlyRate = model.HourlyRate };
-        var result = model.Id == 0 ? await _positions.CreateAsync(entity) : await _positions.UpdateAsync(entity);
+        var dto = new PositionDto { Id = model.Id, Name = model.Name.Trim(), HourlyRate = model.HourlyRate };
+        var result = model.Id == 0 ? await _positions.CreateAsync(dto) : await _positions.UpdateAsync(dto);
         if (!result.Succeeded)
         {
             ModelState.AddModelError(string.Empty, result.Error!);

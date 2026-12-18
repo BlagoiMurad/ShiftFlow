@@ -1,8 +1,12 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using ShiftFlow.Data;
 using ShiftFlow.Data.Entities;
 using ShiftFlow.Data.Enums;
 using ShiftFlow.Services.Common;
+using ShiftFlow.Services.DTOs;
+using ShiftFlow.Services.Mapping;
+using ShiftFlow.Services.Messaging;
+using ShiftFlow.Services.Messaging.Events;
 using ShiftFlow.Services.Interfaces;
 
 namespace ShiftFlow.Services.Implementations;
@@ -15,21 +19,31 @@ public class ShiftService : IShiftService
     public const int MinRestHours = 11;
 
     private readonly ApplicationDbContext _db;
-    public ShiftService(ApplicationDbContext db) => _db = db;
+    private readonly IMessagePublisher _messages;
 
-    public Task<List<Shift>> GetForPeriodAsync(DateTime from, DateTime to, int? departmentId = null, string? employeeId = null)
+    public ShiftService(ApplicationDbContext db, IMessagePublisher messages)
+    {
+        _db = db;
+        _messages = messages;
+    }
+
+    public async Task<List<ShiftDto>> GetForPeriodAsync(DateTime from, DateTime to, int? departmentId = null, string? employeeId = null)
     {
         var q = _db.Shifts.Include(s => s.Employee).Include(s => s.Department)
             .Where(s => s.Start < to && s.End > from);
         if (departmentId.HasValue) q = q.Where(s => s.DepartmentId == departmentId);
         if (!string.IsNullOrEmpty(employeeId)) q = q.Where(s => s.EmployeeId == employeeId);
-        return q.OrderBy(s => s.Start).ToListAsync();
+        return (await q.OrderBy(s => s.Start).ToListAsync()).Select(s => s.ToDto()).ToList();
     }
 
-    public Task<Shift?> GetByIdAsync(int id) =>
-        _db.Shifts.Include(s => s.Employee).Include(s => s.Department).FirstOrDefaultAsync(s => s.Id == id);
+    public async Task<ShiftDto?> GetByIdAsync(int id) =>
+        (await _db.Shifts.Include(s => s.Employee).Include(s => s.Department).FirstOrDefaultAsync(s => s.Id == id))?.ToDto();
 
-    public async Task<string?> ValidateAsync(Shift shift, IEnumerable<int>? ignoreShiftIds = null)
+    public Task<string?> ValidateAsync(ShiftDto shift, IEnumerable<int>? ignoreShiftIds = null) =>
+        ValidateEntityAsync(shift.ToEntity(), ignoreShiftIds);
+
+    /// <summary>Проверява смяната спрямо бизнес правилата. Връща грешка или null.</summary>
+    private async Task<string?> ValidateEntityAsync(Shift shift, IEnumerable<int>? ignoreShiftIds = null)
     {
         var ignored = (ignoreShiftIds ?? Enumerable.Empty<int>()).Append(shift.Id).ToList();
         if (shift.End <= shift.Start)
@@ -66,23 +80,28 @@ public class ShiftService : IShiftService
         return null;
     }
 
-    public async Task<ServiceResult> CreateAsync(Shift shift)
+    public async Task<ServiceResult> CreateAsync(ShiftDto dto)
     {
-        var error = await ValidateAsync(shift);
+        var shift = dto.ToEntity();
+        var error = await ValidateEntityAsync(shift);
         if (error != null) return ServiceResult.Fail(error);
         _db.Shifts.Add(shift);
         await _db.SaveChangesAsync();
+
+        // Известие към служителя за новата смяна.
+        await _messages.PublishAsync(new ShiftCreatedEvent(shift.Id, shift.EmployeeId, shift.Start, shift.End));
         return ServiceResult.Ok();
     }
 
-    public async Task<ServiceResult> UpdateAsync(Shift shift)
+    public async Task<ServiceResult> UpdateAsync(ShiftDto dto)
     {
+        var shift = dto.ToEntity();
         var existing = await _db.Shifts.FindAsync(shift.Id);
         if (existing == null) return ServiceResult.Fail("Смяната не е намерена.");
 
         if (shift.Status != ShiftStatus.Cancelled)
         {
-            var error = await ValidateAsync(shift);
+            var error = await ValidateEntityAsync(shift);
             if (error != null) return ServiceResult.Fail(error);
         }
 
@@ -133,7 +152,7 @@ public class ShiftService : IShiftService
                 Notes = s.Notes
             };
             // Пропускаме смени, които биха нарушили правилата (напр. отпуск следващата седмица).
-            if (await ValidateAsync(copy) == null)
+            if (await ValidateEntityAsync(copy) == null)
             {
                 _db.Shifts.Add(copy);
                 await _db.SaveChangesAsync();

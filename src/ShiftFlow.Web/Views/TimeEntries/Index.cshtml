@@ -7,7 +7,7 @@
             <div class="clock-big" id="clock">@DateTime.Now.ToString("HH:mm")</div>
             @if (Model.CurrentShift != null)
             {
-                <div class="text-muted mb-3">Смяна: @Model.CurrentShift.Start.ToString("HH:mm") – @Model.CurrentShift.End.ToString("HH:mm"), @Model.CurrentShift.Department.Name</div>
+                <div class="text-muted mb-3">Смяна: @Model.CurrentShift.Start.ToString("HH:mm") – @Model.CurrentShift.End.ToString("HH:mm"), @Model.CurrentShift.DepartmentName</div>
             }
             else
             {
@@ -41,7 +41,7 @@
                 <tbody>
                     @foreach (var e in Model.Entries)
                     {
-                        var late = e.Shift != null && e.ClockIn > e.Shift.Start.AddMinutes(5);
+                        var late = e.IsLate;
                         <tr>
                             <td>@e.ClockIn.ToString("dd.MM.yyyy")</td>
                             <td class="@(late ? "text-danger" : "")">@e.ClockIn.ToString("HH:mm") @if (late) { <span class="small">(закъснение)</span> }</td>

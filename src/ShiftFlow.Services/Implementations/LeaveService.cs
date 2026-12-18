@@ -1,9 +1,13 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using ShiftFlow.Data;
 using ShiftFlow.Data.Entities;
 using ShiftFlow.Data.Enums;
 using ShiftFlow.Services.Common;
 using ShiftFlow.Services.Interfaces;
+using ShiftFlow.Services.DTOs;
+using ShiftFlow.Services.Mapping;
+using ShiftFlow.Services.Messaging;
+using ShiftFlow.Services.Messaging.Events;
 
 namespace ShiftFlow.Services.Implementations;
 
@@ -13,22 +17,30 @@ public class LeaveService : ILeaveService
     public const int AnnualPaidLeaveDays = 20;
 
     private readonly ApplicationDbContext _db;
-    public LeaveService(ApplicationDbContext db) => _db = db;
+    private readonly IMessagePublisher _messages;
+
+    public LeaveService(ApplicationDbContext db, IMessagePublisher messages)
+    {
+        _db = db;
+        _messages = messages;
+    }
 
     private IQueryable<LeaveRequest> Query() =>
         _db.LeaveRequests.Include(l => l.Employee).ThenInclude(e => e.Department).Include(l => l.ReviewedBy);
 
-    public Task<List<LeaveRequest>> GetForEmployeeAsync(string employeeId) =>
-        Query().Where(l => l.EmployeeId == employeeId).OrderByDescending(l => l.StartDate).ToListAsync();
+    public async Task<List<LeaveRequestDto>> GetForEmployeeAsync(string employeeId) =>
+        (await Query().Where(l => l.EmployeeId == employeeId).OrderByDescending(l => l.StartDate).ToListAsync())
+            .Select(l => l.ToDto()).ToList();
 
-    public Task<List<LeaveRequest>> GetAllAsync(RequestStatus? status = null)
+    public async Task<List<LeaveRequestDto>> GetAllAsync(RequestStatus? status = null)
     {
         var q = Query();
         if (status.HasValue) q = q.Where(l => l.Status == status);
-        return q.OrderByDescending(l => l.CreatedAt).ToListAsync();
+        return (await q.OrderByDescending(l => l.CreatedAt).ToListAsync()).Select(l => l.ToDto()).ToList();
     }
 
-    public Task<LeaveRequest?> GetByIdAsync(int id) => Query().FirstOrDefaultAsync(l => l.Id == id);
+    public async Task<LeaveRequestDto?> GetByIdAsync(int id) =>
+        (await Query().FirstOrDefaultAsync(l => l.Id == id))?.ToDto();
 
     public async Task<int> GetUsedPaidDaysAsync(string employeeId, int year)
     {
@@ -50,8 +62,16 @@ public class LeaveService : ILeaveService
         return leaves.Sum(l => l.Days);
     }
 
-    public async Task<ServiceResult> CreateAsync(LeaveRequest request)
+    public async Task<ServiceResult> CreateAsync(LeaveRequestDto dto)
     {
+        var request = new LeaveRequest
+        {
+            EmployeeId = dto.EmployeeId,
+            Type = dto.Type,
+            StartDate = dto.StartDate,
+            EndDate = dto.EndDate,
+            Reason = dto.Reason
+        };
         request.StartDate = request.StartDate.Date;
         request.EndDate = request.EndDate.Date;
 
@@ -78,6 +98,14 @@ public class LeaveService : ILeaveService
         request.CreatedAt = DateTime.Now;
         _db.LeaveRequests.Add(request);
         await _db.SaveChangesAsync();
+
+        // Връщаме към DTO номера и статуса на новата заявка.
+        dto.Id = request.Id;
+        dto.Status = request.Status;
+
+        // Известие към управителя през опашката (RabbitMQ).
+        await _messages.PublishAsync(new LeaveRequestSubmittedEvent(
+            request.Id, request.EmployeeId, request.StartDate, request.EndDate));
         return ServiceResult.Ok();
     }
 
@@ -100,6 +128,7 @@ public class LeaveService : ILeaveService
         request.ReviewedAt = DateTime.Now;
         request.ManagerComment = comment;
 
+        int cancelledShifts = 0;
         if (approve)
         {
             // Смените на служителя по време на отпуска се отменят автоматично.
@@ -112,9 +141,14 @@ public class LeaveService : ILeaveService
                 s.Status = ShiftStatus.Cancelled;
                 s.Notes = (s.Notes + " [Отменена поради отпуск]").Trim();
             }
+            cancelledShifts = shifts.Count;
         }
 
         await _db.SaveChangesAsync();
+
+        // Известие към служителя за решението.
+        await _messages.PublishAsync(new LeaveRequestReviewedEvent(
+            request.Id, request.EmployeeId, approve, cancelledShifts));
         return ServiceResult.Ok();
     }
 

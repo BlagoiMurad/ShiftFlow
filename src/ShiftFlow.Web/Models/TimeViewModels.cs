@@ -1,17 +1,17 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using ShiftFlow.Data.Entities;
 using ShiftFlow.Services.Common;
+using ShiftFlow.Services.DTOs;
 
 namespace ShiftFlow.Web.Models;
 
 public class MyTimeViewModel
 {
-    public TimeEntry? OpenEntry { get; set; }
-    public Shift? CurrentShift { get; set; }
+    public TimeEntryDto? OpenEntry { get; set; }
+    public ShiftDto? CurrentShift { get; set; }
     public DateTime From { get; set; }
     public DateTime To { get; set; }
-    public List<TimeEntry> Entries { get; set; } = new();
+    public List<TimeEntryDto> Entries { get; set; } = new();
     public double TotalHours => Entries.Sum(e => e.WorkedHours);
 }
 
@@ -23,7 +23,7 @@ public class TimeManageViewModel
     public int? DepartmentId { get; set; }
     public SelectList? Employees { get; set; }
     public SelectList? Departments { get; set; }
-    public List<TimeEntry> Entries { get; set; } = new();
+    public List<TimeEntryDto> Entries { get; set; } = new();
 }
 
 public class TimeEntryFormViewModel
@@ -66,5 +66,5 @@ public class ReportViewModel
     public int? DepartmentId { get; set; }
 
     public SelectList? Departments { get; set; }
-    public List<ReportRow> Rows { get; set; } = new();
+    public List<ReportRowDto> Rows { get; set; } = new();
 }

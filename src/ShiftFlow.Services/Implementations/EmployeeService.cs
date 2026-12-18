@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using ShiftFlow.Data;
 using ShiftFlow.Data.Entities;
 using ShiftFlow.Services.Common;
+using ShiftFlow.Services.DTOs;
+using ShiftFlow.Services.Mapping;
 using ShiftFlow.Services.Interfaces;
 
 namespace ShiftFlow.Services.Implementations;
@@ -18,59 +20,61 @@ public class EmployeeService : IEmployeeService
         _users = users;
     }
 
-    public Task<List<Employee>> GetAllAsync(int? departmentId = null, bool onlyActive = false)
+    public async Task<List<EmployeeDto>> GetAllAsync(int? departmentId = null, bool onlyActive = false)
     {
         var q = _db.Users.Include(e => e.Department).Include(e => e.Position).AsQueryable();
         if (departmentId.HasValue) q = q.Where(e => e.DepartmentId == departmentId);
         if (onlyActive) q = q.Where(e => e.IsActive);
-        return q.OrderBy(e => e.FirstName).ThenBy(e => e.LastName).ToListAsync();
+        var employees = await q.OrderBy(e => e.FirstName).ThenBy(e => e.LastName).ToListAsync();
+
+        // Ролите се зареждат с една заявка за всички служители.
+        var roles = await (from ur in _db.UserRoles
+                           join r in _db.Roles on ur.RoleId equals r.Id
+                           select new { ur.UserId, r.Name }).ToListAsync();
+        return employees
+            .Select(e => e.ToDto(roles.FirstOrDefault(r => r.UserId == e.Id)?.Name))
+            .ToList();
     }
 
-    public Task<Employee?> GetByIdAsync(string id) =>
-        _db.Users.Include(e => e.Department).Include(e => e.Position).FirstOrDefaultAsync(e => e.Id == id);
-
-    public async Task<string?> GetRoleAsync(Employee employee) =>
-        (await _users.GetRolesAsync(employee)).FirstOrDefault();
-
-    public async Task<ServiceResult<string>> CreateAsync(Employee employee, string password, string role)
+    public async Task<EmployeeDto?> GetByIdAsync(string id)
     {
-        if (!Roles.All.Contains(role)) return ServiceResult<string>.Fail("Невалидна роля.");
-        employee.UserName = employee.Email;
-        employee.EmailConfirmed = true;
+        var employee = await _db.Users.Include(e => e.Department).Include(e => e.Position)
+            .FirstOrDefaultAsync(e => e.Id == id);
+        if (employee == null) return null;
+        var role = (await _users.GetRolesAsync(employee)).FirstOrDefault();
+        return employee.ToDto(role);
+    }
+
+    public async Task<ServiceResult<string>> CreateAsync(EmployeeDto dto, string password)
+    {
+        if (!Roles.All.Contains(dto.Role)) return ServiceResult<string>.Fail("Невалидна роля.");
+        var employee = new Employee { EmailConfirmed = true };
+        dto.CopyTo(employee);
 
         var result = await _users.CreateAsync(employee, password);
         if (!result.Succeeded)
             return ServiceResult<string>.Fail(string.Join(" ", result.Errors.Select(e => e.Description)));
 
-        await _users.AddToRoleAsync(employee, role);
+        await _users.AddToRoleAsync(employee, dto.Role);
         return ServiceResult<string>.Ok(employee.Id);
     }
 
-    public async Task<ServiceResult> UpdateAsync(Employee employee, string role)
+    public async Task<ServiceResult> UpdateAsync(EmployeeDto dto)
     {
-        if (!Roles.All.Contains(role)) return ServiceResult.Fail("Невалидна роля.");
-        var existing = await _users.FindByIdAsync(employee.Id);
+        if (!Roles.All.Contains(dto.Role)) return ServiceResult.Fail("Невалидна роля.");
+        var existing = await _users.FindByIdAsync(dto.Id);
         if (existing == null) return ServiceResult.Fail("Служителят не е намерен.");
 
-        existing.FirstName = employee.FirstName;
-        existing.LastName = employee.LastName;
-        existing.Email = employee.Email;
-        existing.UserName = employee.Email;
-        existing.PhoneNumber = employee.PhoneNumber;
-        existing.DepartmentId = employee.DepartmentId;
-        existing.PositionId = employee.PositionId;
-        existing.HireDate = employee.HireDate;
-        existing.WeeklyHours = employee.WeeklyHours;
-
+        dto.CopyTo(existing);
         var result = await _users.UpdateAsync(existing);
         if (!result.Succeeded)
             return ServiceResult.Fail(string.Join(" ", result.Errors.Select(e => e.Description)));
 
         var currentRoles = await _users.GetRolesAsync(existing);
-        if (!currentRoles.Contains(role))
+        if (!currentRoles.Contains(dto.Role))
         {
             await _users.RemoveFromRolesAsync(existing, currentRoles);
-            await _users.AddToRoleAsync(existing, role);
+            await _users.AddToRoleAsync(existing, dto.Role);
         }
         return ServiceResult.Ok();
     }

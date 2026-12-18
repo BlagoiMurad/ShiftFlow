@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using ShiftFlow.Data.Entities;
 using ShiftFlow.Data.Enums;
+using ShiftFlow.Services.DTOs;
 
 namespace ShiftFlow.Web.Models;
 
@@ -57,16 +57,16 @@ public class WeekScheduleViewModel
     public DateTime WeekStart { get; set; }
     public int? DepartmentId { get; set; }
     public SelectList? Departments { get; set; }
-    public List<Employee> Employees { get; set; } = new();
-    public List<Shift> Shifts { get; set; } = new();
-    public List<LeaveRequest> Leaves { get; set; } = new();
+    public List<EmployeeDto> Employees { get; set; } = new();
+    public List<ShiftDto> Shifts { get; set; } = new();
+    public List<LeaveRequestDto> Leaves { get; set; } = new();
     public bool CanEdit { get; set; }
     /// <summary>Минимален брой хора на ден за избрания отдел (null, когато са показани всички отдели).</summary>
     public int? MinStaffPerDay { get; set; }
 
     public IEnumerable<DateTime> Days => Enumerable.Range(0, 7).Select(i => WeekStart.AddDays(i));
 
-    public IEnumerable<Shift> ShiftsFor(string employeeId, DateTime day) =>
+    public IEnumerable<ShiftDto> ShiftsFor(string employeeId, DateTime day) =>
         Shifts.Where(s => s.EmployeeId == employeeId && s.Start.Date == day.Date);
 
     public bool IsOnLeave(string employeeId, DateTime day) =>
@@ -87,6 +87,6 @@ public class WeekScheduleViewModel
 
 public class MyShiftsViewModel
 {
-    public List<Shift> Upcoming { get; set; } = new();
-    public List<Shift> Past { get; set; } = new();
+    public List<ShiftDto> Upcoming { get; set; } = new();
+    public List<ShiftDto> Past { get; set; } = new();
 }

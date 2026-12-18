@@ -1,4 +1,4 @@
-@model List<Position>
+@model List<PositionDto>
 @{ ViewData["Title"] = "Длъжности"; }
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2>Длъжности</h2>
@@ -13,7 +13,7 @@
                 <tr>
                     <td>@p.Name</td>
                     <td>@p.HourlyRate.ToString("0.00") лв.</td>
-                    <td>@p.Employees.Count</td>
+                    <td>@p.EmployeeCount</td>
                     <td class="text-end">
                         <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-outline-secondary">Редактирай</a>
                         <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline" onsubmit="return confirm('Изтриване на длъжността?');">

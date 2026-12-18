@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+﻿using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using ShiftFlow.Data;
 using ShiftFlow.Data.Entities;
@@ -16,6 +16,9 @@ public sealed class TestDb : IDisposable
     public Department Department { get; }
     public Employee Ivan { get; }
     public Employee Maria { get; }
+
+    /// <summary>Събитията, които услугите са изпратили към опашката.</summary>
+    public FakeMessagePublisher Messages { get; } = new();
 
     public TestDb()
     {

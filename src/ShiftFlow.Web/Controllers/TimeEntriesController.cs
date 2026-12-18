@@ -1,13 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using ShiftFlow.Data.Entities;
 using ShiftFlow.Data.Enums;
 using ShiftFlow.Services.Common;
 using ShiftFlow.Services.Interfaces;
 using ShiftFlow.Web.Data;
 using ShiftFlow.Web.Helpers;
 using ShiftFlow.Web.Models;
+using ShiftFlow.Services.DTOs;
 
 namespace ShiftFlow.Web.Controllers;
 
@@ -106,7 +106,7 @@ public class TimeEntriesController : Controller
             ModelState.AddModelError(nameof(model.Note), "Опишете причината за ръчната корекция.");
         if (!ModelState.IsValid) return View("Form", await FillLists(model));
 
-        var result = await _time.SaveCorrectionAsync(new TimeEntry
+        var result = await _time.SaveCorrectionAsync(new TimeEntryDto
         {
             Id = model.Id, EmployeeId = model.EmployeeId, ClockIn = model.ClockIn, ClockOut = model.ClockOut,
             ShiftId = model.ShiftId, Note = model.Note
@@ -132,7 +132,7 @@ public class TimeEntriesController : Controller
     {
         model.Employees = new SelectList(await _employees.GetAllAsync(onlyActive: true), "Id", "FullName", model.EmployeeId);
         var shifts = string.IsNullOrEmpty(model.EmployeeId)
-            ? new List<Shift>()
+            ? new List<ShiftDto>()
             : await _shifts.GetForPeriodAsync(model.ClockIn.Date.AddDays(-7), model.ClockIn.Date.AddDays(7), employeeId: model.EmployeeId);
         model.Shifts = new SelectList(shifts.Select(s => new { s.Id, Text = $"{s.Start:dd.MM HH:mm}–{s.End:HH:mm}" }), "Id", "Text", model.ShiftId);
         return model;

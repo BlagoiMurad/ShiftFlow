@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using ShiftFlow.Data.Entities;
 using ShiftFlow.Services.Common;
+using ShiftFlow.Services.DTOs;
 using ShiftFlow.Services.Interfaces;
 using ShiftFlow.Web.Models;
 
@@ -34,11 +34,11 @@ public class DepartmentsController : Controller
     {
         if (!ModelState.IsValid) return View("Form", model);
 
-        var entity = new Department
+        var dto = new DepartmentDto
         {
             Id = model.Id, Name = model.Name.Trim(), Description = model.Description, MinStaffPerShift = model.MinStaffPerShift
         };
-        var result = model.Id == 0 ? await _departments.CreateAsync(entity) : await _departments.UpdateAsync(entity);
+        var result = model.Id == 0 ? await _departments.CreateAsync(dto) : await _departments.UpdateAsync(dto);
         if (!result.Succeeded)
         {
             ModelState.AddModelError(string.Empty, result.Error!);

@@ -97,7 +97,7 @@ public class SwapRequestsController : Controller
         model.MyShifts = new SelectList(myShifts.Select(s => new
         {
             s.Id,
-            Text = $"{s.Start:dd.MM (ddd)} {s.Start:HH:mm}–{s.End:HH:mm}, {s.Department.Name}"
+            Text = $"{s.Start:dd.MM (ddd)} {s.Start:HH:mm}–{s.End:HH:mm}, {s.DepartmentName}"
         }), "Id", "Text", model.ShiftId);
 
         var colleagues = (await _employees.GetAllAsync(me?.DepartmentId, onlyActive: true)).Where(e => e.Id != userId);

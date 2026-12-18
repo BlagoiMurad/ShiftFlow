@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using ShiftFlow.Data.Entities;
 using ShiftFlow.Data.Enums;
+using ShiftFlow.Services.DTOs;
 
 namespace ShiftFlow.Web.Models;
 
@@ -25,13 +25,13 @@ public class SwapRequestFormViewModel
     public SelectList? MyShifts { get; set; }
     public SelectList? Colleagues { get; set; }
     /// <summary>Предстоящи смени на колегите: за избор на смяна за размяна.</summary>
-    public List<Shift> ColleagueShifts { get; set; } = new();
+    public List<ShiftDto> ColleagueShifts { get; set; } = new();
 }
 
 public class SwapRequestIndexViewModel
 {
     public string CurrentUserId { get; set; } = string.Empty;
-    public List<ShiftSwapRequest> Requests { get; set; } = new();
+    public List<SwapRequestDto> Requests { get; set; } = new();
 }
 
 public class LeaveRequestFormViewModel
@@ -58,7 +58,7 @@ public class LeaveRequestFormViewModel
 
 public class LeaveIndexViewModel
 {
-    public List<LeaveRequest> Requests { get; set; } = new();
+    public List<LeaveRequestDto> Requests { get; set; } = new();
     public int PaidDaysUsed { get; set; }
     public int PaidDaysLeft { get; set; }
 }
@@ -66,7 +66,7 @@ public class LeaveIndexViewModel
 public class LeaveManageViewModel
 {
     public RequestStatus? Status { get; set; }
-    public List<LeaveRequest> Requests { get; set; } = new();
+    public List<LeaveRequestDto> Requests { get; set; } = new();
 }
 
 /// <summary>Решение на управител по заявка (одобряване / отхвърляне).</summary>

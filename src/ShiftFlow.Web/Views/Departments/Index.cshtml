@@ -1,4 +1,4 @@
-@model List<Department>
+@model List<DepartmentDto>
 @{ ViewData["Title"] = "Отдели"; }
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2>Отдели</h2>
@@ -13,7 +13,7 @@
                 <tr>
                     <td><a asp-controller="Shifts" asp-action="Index" asp-route-departmentId="@d.Id">@d.Name</a></td>
                     <td>@d.Description</td>
-                    <td><a asp-controller="Employees" asp-action="Index" asp-route-departmentId="@d.Id">@d.Employees.Count</a></td>
+                    <td><a asp-controller="Employees" asp-action="Index" asp-route-departmentId="@d.Id">@d.EmployeeCount</a></td>
                     <td>@d.MinStaffPerShift</td>
                     <td class="text-end">
                         @if (User.IsInRole("Admin"))

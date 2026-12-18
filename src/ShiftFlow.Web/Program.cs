@@ -1,11 +1,13 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using ShiftFlow.Data;
 using ShiftFlow.Data.Entities;
 using ShiftFlow.Services;
+using ShiftFlow.Services.Messaging;
 using ShiftFlow.Web.Data;
+using ShiftFlow.Web.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,6 +36,9 @@ builder.Services.ConfigureApplicationCookie(options =>
 // Бизнес слой
 builder.Services.AddShiftFlowServices();
 
+// Съобщения през RabbitMQ (или само лог, ако RabbitMQ е изключен)
+builder.Services.AddShiftFlowMessaging(builder.Configuration);
+
 // Потребителски интерфейс
 builder.Services.AddControllersWithViews();
 
@@ -50,9 +55,11 @@ app.UseRequestLocalization(new RequestLocalizationOptions
     SupportedUICultures = new[] { culture }
 });
 
+// Собствени middleware компоненти (папка Middleware)
+app.UseGlobalExceptionHandling();
+
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 
@@ -61,6 +68,7 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRequestLogging();
 
 app.MapControllerRoute(
     name: "default",

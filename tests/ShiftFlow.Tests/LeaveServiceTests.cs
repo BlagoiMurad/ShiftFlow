@@ -1,27 +1,24 @@
-using ShiftFlow.Data.Entities;
+﻿using ShiftFlow.Services.DTOs;
 using ShiftFlow.Data.Enums;
 using ShiftFlow.Services.Implementations;
 
 namespace ShiftFlow.Tests;
 
-
+/// <summary>Тестове на правилата за отпуск (Глава 2, правила 3 и 4).</summary>
 public class LeaveServiceTests : IDisposable
 {
     private readonly TestDb _t = new();
     private readonly LeaveService _service;
-    
+    // Дата в следващата година, за да не зависят тестовете от днешната дата.
     private static readonly DateTime March = new(DateTime.Today.Year + 1, 3, 2);
 
-    public LeaveServiceTests() => _service = new LeaveService(_t.Db);
+    public LeaveServiceTests() => _service = new LeaveService(_t.Db, _t.Messages);
 
     public void Dispose() => _t.Dispose();
 
-    private LeaveRequest Paid(DateTime start, int days) => new()
+    private LeaveRequestDto Paid(DateTime start, int days) => new()
     {
-        EmployeeId = _t.Ivan.Id,
-        Type = LeaveType.Paid,
-        StartDate = start,
-        EndDate = start.AddDays(days - 1)
+        EmployeeId = _t.Ivan.Id, Type = LeaveType.Paid, StartDate = start, EndDate = start.AddDays(days - 1)
     };
 
     [Fact]
@@ -98,7 +95,7 @@ public class LeaveServiceTests : IDisposable
         var result = await _service.ReviewAsync(request.Id, _t.Maria.Id, approve: true, comment: null);
 
         Assert.True(result.Succeeded);
-        Assert.Equal(RequestStatus.Approved, request.Status);
+        Assert.Equal(RequestStatus.Approved, _t.Db.LeaveRequests.Single().Status);
         Assert.Equal(ShiftStatus.Cancelled, shift.Status);
     }
 
